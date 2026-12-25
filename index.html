@@ -99,7 +99,17 @@ function dashboard(){let present=db.attendance.filter(a=>a.date===today&&a.statu
 function tablePage(title,desc,addLabel,addFn,toolbar,table){$('#content').innerHTML=head(title,desc,`<button class="btn" id="addBtn">＋ ${addLabel}</button>`)+toolbar+table;$('#addBtn').onclick=addFn}
 async function students(searchValue){
   $('#content').innerHTML=head('Student register','Loading student records from the school database…');
-  try{await loadSupabaseStudents();}catch(error){$('#content').innerHTML=head('Student register','Student records are stored in Supabase.')+`<div class="notice">${esc(error.message)}</div>`;return;}
+  try{await loadSupabaseStudents();}catch(error){
+    const {data:{session},error:sessionError}=await schoolSupabase.auth.getSession();
+    const {data:roleData,error:roleError}=await schoolSupabase.rpc('current_user_role');
+    const diagnostic=[
+      `Session user ID: ${session?.user?.id||'NONE'}`,
+      `Access token present: ${session?.access_token?'YES':'NO'}`,
+      `Session check: ${sessionError?.message||'OK'}`,
+      `Database role check: ${roleError?.message||roleData||'NULL'}`
+    ].join('\n');
+    $('#content').innerHTML=head('Student register','Student records are stored in Supabase.')+`<div class="notice"><strong>${esc(error.message)}</strong><br><br><strong>Temporary connection check</strong><br><pre style="white-space:pre-wrap;font:13px/1.5 system-ui;margin:8px 0 0">${esc(diagnostic)}</pre></div>`;return;
+  }
   let q=(searchValue!==undefined?searchValue:($('#studentSearch')?.value||'')).toLowerCase();let rows=db.students.filter(s=>(s.name+' '+s.admission+' '+s.className).toLowerCase().includes(q));
   tablePage('Student register','Student records are loaded from the secure school database.','Add student',openStudent,`<div class="toolbar"><input id="studentSearch" placeholder="Search name, admission no. or class" value="${esc(q)}"><span class="muted">${rows.length} student(s)</span></div>`,`<div class="table-wrap"><table><thead><tr><th>Admission no.</th><th>Student name</th><th>Gender</th><th>Class</th><th>Guardian</th><th>Guardian phone</th><th>Action</th></tr></thead><tbody>${rows.map(st=>`<tr><td>${esc(st.admission||'—')}</td><td>${esc(st.name)}</td><td>${esc(st.gender||'—')}</td><td><span class="pill">${esc(st.className)}</span></td><td>${esc(st.guardian||'—')}</td><td>${esc(st.phone||'—')}</td><td><button class="btn danger small" onclick="removeItem('students','${st.id}')">Delete</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">No student records found.</td></tr>'}</tbody></table></div>`);
   $('#studentSearch').oninput=()=>students($('#studentSearch').value);
